@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>南师大仙林校区赏花地图</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 整体样式 - 完全保留原美工 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f0e9 0%, #e8e0d1 100%);
+            margin: 0;
+            font-family: 'Microsoft YaHei', sans-serif;
+            overflow: hidden;
+            color: #5a4a42;
+        }
+
+        /* 花朵动画 - 保留 */
+        .flower {
+            position: fixed;
+            width: 15px;
+            height: 15px;
+            top: -15px;
+            border-radius: 50% 50% 0 50%;
+            transform: rotate(45deg);
+            animation: fall 8s linear infinite;
+            box-shadow: 0 0 12px rgba(165, 143, 123, 0.3);
+            opacity: 0.6;
+            pointer-events: none;
+            background-color: #FFB6C1;
+            z-index: 114514; 
+        }
+
+        @keyframes fall {
+            0% {
+                transform: translateY(-100vh) rotate(0deg) scale(0.8);
+            }
+            100% {
+                transform: translateY(110vh) rotate(720deg) scale(1.2);
+                opacity: 0;
+            }
+        }
+
+        /* 地图容器 - 初始直接显示 */
+        #container {
+            width: 100%;
+            height: 100vh;
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+            transition: opacity 1s ease, transform 1s ease;
+        }
+
+        /* 定位按钮样式 */
+        #locate-btn {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            padding: 14px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border: 1px solid #e0d5c8;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(107, 88, 71, 0.15);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #locate-btn:hover {
+            background-color: #fff;
+            transform: translateY(-3px) scale(1.1);
+            box-shadow: 0 6px 15px rgba(107, 88, 71, 0.2);
+        }
+
+        #locate-btn i {
+            color: #a58f7b;
+            font-size: 24px;
+        }
+        
+        /* 提示信息 - 收集进度 */
+        .found-flower {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 15px 30px;
+            border-radius: 12px;
+            border: 1px solid #e0d5c8;
+            color: #6b5847;
+            box-shadow: 0 4px 15px rgba(107, 88, 71, 0.15);
+            z-index: 999;
+            text-align: center;
+            font-size: 17px;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .progress-container {
+            width: 250px;
+            height: 10px;
+            background: #e8e0d1;
+            border-radius: 5px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        
+        .progress-bar-inner {
+            height: 100%;
+            background: linear-gradient(90deg, #a58f7b, #c3ab94);
+            border-radius: 5px;
+            transition: width 0.5s ease;
+        }
+
+        /* 地图标记 */
+        .amap-marker {
+            filter: drop-shadow(0 0 8px rgba(165, 143, 123, 0.4));
+            z-index: 9999 !important;
+        }
+
+        /* 覆盖图样式 - 保留 */
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            background-image: url('E32BDBEB3E52C20B7B75D056A43E04BB.png');
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            z-index: 11000;
+            pointer-events: none;
+            display: block;
+            opacity:1;
+        }
+   
+        /* 附近提醒 - 样式保留 */
+        .nearby-alert {
+            position: fixed;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px 30px;
+            border-radius: 12px;
+            border: 1px solid #e0d5c8;
+            color: #6b5847;
+            box-shadow: 0 4px 15px rgba(107, 88, 71, 0.2);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            gap: 15px;
+            font-size: 17px;
+        }
+
+        .nearby-alert button {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #a58f7b 0%, #c3ab94 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .nearby-alert button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(165, 143, 123, 0.3);
+        }
+
+        /* 自定义 SweetAlert2 弹窗样式 */
+        .swal2-popup {
+            border: 2px solid #e0d5c8;
+            background-color: #f5f0e9;
+            box-shadow: 0 8px 25px rgba(165, 143, 123, 0.3);
+            border-radius: 15px;
+        }
+
+        .swal2-title {
+            color: #6b5847;
+            font-size: 26px;
+        }
+
+        .swal2-content {
+            color: #6b5847;
+            font-size: 17px;
+            line-height: 1.6;
+        }
+
+        .swal2-confirm {
+            background: linear-gradient(135deg, #a58f7b 0%, #c3ab94 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            padding: 10px 25px;
+            font-size: 16px;
+            box-shadow: 0 4px 10px rgba(165, 143, 123, 0.3);
+        }
+
+        .swal2-confirm:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 15px rgba(165, 143, 123, 0.4);
+        }
+
+        .swal2-cancel {
+            background: #f0e6dc !important;
+            color: #6b5847 !important;
+            border: none !important;
+            border-radius: 8px !important;
+            padding: 10px 25px !important;
+            font-size: 16px !important;
+            box-shadow: 0 4px 10px rgba(107, 88, 71, 0.2) !important;
+            transition: all 0.3s !important;
+        }
+
+        .swal2-cancel:hover {
+            transform: translateY(-3px) !important;
+            box-shadow: 0 6px 15px rgba(107, 88, 71, 0.3) !important;
+        }
+
+        /* 盲盒侧边栏样式 */
+        #blind-box-sidebar {
+            position: fixed;
+            top: 120px;
+            right: -250px;
+            width: 260px;
+            height: 60vh;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #e0d5c8;
+            border-radius: 12px 0 0 12px;
+            box-shadow: -6px 0 20px rgba(107, 88, 71, 0.15);
+            transition: right 0.5s ease;
+            z-index: 1000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        #blind-box-sidebar:hover {
+            right: 0;
+        }
+
+        .sidebar-title {
+            color: #6b5847;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px dashed #e0d5c8;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .quote-item {
+            background: rgba(245, 240, 233, 0.6);
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 10px;
+            border: 1px solid #e0d5c8;
+            font-size: 15px;
+            line-height: 1.6;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .quote-item:hover {
+            transform: translateX(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            background: rgba(245, 240, 233, 0.9);
+        }
+
+        /* 花卉数据库侧边栏 */
+        #flower-database-sidebar {
+            position: fixed;
+            top: 120px;
+            left: -250px;
+            width: 260px;
+            height: 60vh;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #e0d5c8;
+            border-radius: 0 12px 12px 0;
+            box-shadow: 6px 0 20px rgba(107, 88, 71, 0.15);
+            transition: left 0.5s ease;
+            z-index: 1000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        #flower-database-sidebar:hover {
+            left: 0;
+        }
+
+        .flower-database-item {
+            background: rgba(245, 240, 233, 0.6);
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 10px;
+            border: 1px solid #e0d5c8;
+            font-size: 15px;
+            line-height: 1.6;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .flower-database-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            background: rgba(245, 240, 233, 0.9);
+        }
+        
+        /* 赏花攻略 */
+        #flower-guide {
+            position: fixed;
+            bottom: 100px;
+            right: 80px;
+            width: 280px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #e0d5c8;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(165, 143, 123, 0.3);
+            padding: 20px;
+            z-index: 1000;
+            display: block;
+        }
+
+        #flower-guide h2 {
+            color: #6b5847;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px dashed #e0d5c8;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #flower-guide p {
+            color: #6b5847;
+            font-size: 16px;
+            line-height: 1.7;
+            margin-bottom: 15px;
+            padding-left: 10px;
+            border-left: 3px solid #c3ab94;
+        }
+        
+        /* 花瓣收集动画 */
+        @keyframes collect {
+            0% { transform: scale(1); opacity: 1 }
+            100% { transform: scale(3) translateY(-50px); opacity: 0 }
+        }
+
+        .collect-effect {
+            position: fixed;
+            pointer-events: none;
+            animation: collect 0.8s ease-out forwards;
+            font-size: 28px;
+            color: #ff69b4;
+            text-shadow: 0 0 10px rgba(255,105,180,0.4);
+            font-weight: bold;
+            
+        }
+        
+        /* 花朵标记悬停动画 */
+        .amap-marker div {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .amap-marker div:hover {
+            transform: scale(1.3) translateY(-5px);
+            filter: drop-shadow(0 0 12px rgba(255, 105, 180, 0.6));
+        }
+
+        /* 已收集花朵标记样式 */
+        .flower-collected {
+            color: #eb6666 !important;
+            text-shadow: 0 0 5px rgba(196, 120, 120, 0.4) !important;
+            opacity: 0.7;
+        }
+        
+        /* 花朵卡片样式 - 完全保留 */
+        .flower-card {
+            width: 320px;
+            height: 420px;
+            perspective: 1000px;
+            margin: 20px auto;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.8s;
+            transform-style: preserve-3d;
+        }
+
+        .flower-card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 15px 35px rgba(107, 88, 71, 0.25);
+        }
+
+        .card-front {
+            background: linear-gradient(135deg, #f5f0e9 0%, #e8e0d1 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 25px;
+        }
+
+        .card-back {
+            background: linear-gradient(135deg, #f5f0e9 0%, #e8e0d1 100%);
+            transform: rotateY(180deg);
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            text-align: left;
+        }
+
+        .flower-img {
+            width: 200px;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 50%;
+            margin-bottom: 20px;
+            border: 6px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+
+        .flower-name {
+            font-size: 26px;
+            color: #6b5847;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .flower-type, .flower-period {
+            font-size: 18px;
+            color: #a58f7b;
+            margin: 8px 0;
+            font-weight: 500;
+        }
+
+        .history-story {
+            color: #6b5847;
+            line-height: 1.7;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+
+        .flower-quote {
+            font-style: italic;
+            color: #a58f7b;
+            border-left: 3px solid #c3ab94;
+            padding-left: 15px;
+            margin: 15px 0;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        .flip-instruction {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: #a58f7b;
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        /* 花朵卡片容器 */
+        #flower-card-container {
+            display: none; 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: rgba(0,0,0,0.7); 
+            z-index: 10004; 
+            justify-content: center; 
+            align-items: center;
+        }
+
+        /* 成就卡片样式 - 保留 */
+        .achievement-card {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 500px;
+            background: linear-gradient(135deg, #a58f7b 0%, #c3ab94 100%);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 15px 50px rgba(107, 88, 71, 0.8);
+            z-index: 100001;
+            display: none;
+            text-align: center;
+            border: 3px solid #c3ab94;
+            overflow: hidden;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+
+        .achievement-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(245, 240, 233, 0.9) 0%, rgba(232, 224, 209, 0.9) 100%);
+            z-index: -1;
+        }
+
+        .achievement-card h2 {
+            color: #6b5847;
+            font-size: 24px;
+            margin-bottom: 10px;
+            position: relative;
+            padding-bottom: 10px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        .achievement-card h2::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 4px;
+            background: linear-gradient(90deg, #a58f7b, #c3ab94);
+            border-radius: 2px;
+        }
+
+        .achievement-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #ffd700 0%, #ffb700 100%);
+            border-radius: 50%;
+            font-size: 40px;
+            color: white;
+            margin: 10px auto;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+            border: 5px solid white;
+            animation: pulse-gold 2s infinite;
+        }
+
+        @keyframes pulse-gold {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.4);
+            }
+            70% {
+                transform: scale(1.05);
+                box-shadow: 0 0 0 15px rgba(255, 215, 0, 0);
+            }
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(255, 215, 0, 0);
+            }
+        }
+
+        .achievement-content {
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 15px;
+            padding: 15px;
+            margin: 10px 0;
+            border: 1px solid #e0d5c8;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .achievement-text {
+            color: #6b5847;
+            line-height: 1.7;
+            font-size: 16px;
+            margin-bottom: 10px;
+            text-align: left;
+        }
+
+        .achievement-text strong {
+            color: #a58f7b;
+            font-weight: bold;
+        }
+
+        .university-motto {
+            font-style: italic;
+            color: #7d6b5a;
+            border-left: 3px solid #c3ab94;
+            padding-left: 15px;
+            margin: 10px 0;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        .achievement-date {
+            color: #a58f7b;
+            font-style: italic;
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .university-seal {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 10px;
+            background: linear-gradient(135deg, #a58f7b 0%, #c3ab94 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            border: 3px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        }
+
+        .close-achievement {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+
+        .close-achievement:hover {
+            transform: rotate(90deg);
+            background: #f5f0e9;
+        }
+
+        .download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 25px;
+            background: linear-gradient(135deg, #a58f7b 0%, #c3ab94 100%);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            box-shadow: 0 6px 15px rgba(165, 143, 123, 0.4);
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .download-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(165, 143, 123, 0.6);
+        }
+
+        .historical-footnote {
+            font-size: 12px;
+            color: #7d6b5a;
+            margin-top: 10px;
+            text-align: center;
+            font-style: italic;
+        }
+    </style>
+    <script>
+        window._AMapSecurityConfig = {
+            securityJsCode: "b0fae8953708f847fddc438437a69b99"
+        };
+    </script>
+    <script src="https://webapi.amap.com/maps?v=2.0&key=7b8e725f56c8220894ab0968ff31b038"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+</head>
+
+<body>
+    <!-- 地图容器 -->
+    <div id="container"></div>
+    
+    <!-- 覆盖层图片 -->
+    <div id="overlay"></div>
+    
+    <!-- 定位按钮 -->
+    <div id="locate-btn" title="定位当前位置">
+        <i class="fas fa-location-arrow"></i>
+    </div>
+    
+    <!-- 附近提醒（已保留完整功能） -->
+    <div class="nearby-alert" id="nearby-alert">
+        <span id="nearby-alert-text"></span>
+        <button id="nearby-alert-close">关闭</button>
+    </div>
+    
+    <!-- 花卉数据库侧边栏 -->
+    <div id="flower-database-sidebar">
+        <div class="sidebar-title"><i class="fas fa-book"></i> 花卉图鉴</div>
+        <div id="flower-database-list"></div>
+    </div>
+    
+    <!-- 赏花攻略 -->
+    <div id="flower-guide">
+        <h2><i class="fas fa-lightbulb"></i> 赏花攻略推荐</h2>
+        <p>出游提醒：提前预约，做好攻略！</p>
+        <p>拍照技巧：使用大光圈镜头虚化背景</p>
+    </div>
+
+    <!-- 文学盲盒侧边栏 -->
+    <div id="blind-box-sidebar">
+        <div class="sidebar-title"><i class="fas fa-gift"></i> 花漾南师</div>
+        <div id="quote-list"></div>
+    </div>
+    
+    <!-- 花朵卡片容器 -->
+    <div id="flower-card-container">
+        <div class="flower-card" id="current-flower-card">
+            <div class="card-inner">
+                <div class="card-front">
+                    <img class="flower-img" id="flower-img" src="" alt="花卉图片">
+                    <div class="flower-name" id="flower-name">玉兰花</div>
+                    <div class="flower-type" id="flower-type">类型：玉兰花</div>
+                    <div class="flower-period" id="flower-period">花期：3月</div>
+                    <div class="flip-instruction">点击卡片查看历史故事</div>
+                </div>
+                <div class="card-back">
+                    <h3 class="flower-name" id="flower-name-back">玉兰花</h3>
+                    <div class="history-story" id="history-story">
+                        玉兰花是南京师范大学的象征之一...
+                    </div>
+                    <div class="flower-quote" id="flower-quote">
+                        “净若清荷尘不染，色如白云美若仙”
+                    </div>
+                    <div class="flip-instruction">点击卡片返回</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 收集进度条 -->
+    <div class="found-flower" id="found-flower">
+        <div>🌸 收集进度：<span id="collected-count">0</span>/<span id="total-count">0</span> 种</div>
+        <div class="progress-container">
+            <div class="progress-bar-inner" id="progress-bar-inner" style="width:0%"></div>
+        </div>
+    </div>
+    
+    <!-- 成就卡片 -->
+    <div class="achievement-card" id="achievement-card">
+        <div class="close-achievement">
+            <i class="fas fa-times"></i>
+        </div>
+        <div class="achievement-badge">
+            <i class="fas fa-crown"></i>
+        </div>
+        <h2>南师花语者成就</h2>
+        <div class="achievement-content">
+            <div class="university-seal">
+                <img src="1 南师大校徽.png" alt="南师校徽" style="width:100%; height:100%; border-radius:20%;">
+            </div>
+            <div class="achievement-text">
+                <strong>祝贺您！</strong> 您于 <span id="achievement-date"></span> 成功探索了南京师范大学仙林校区全部花卉景观，成为"南师花语者"。
+            </div>
+            <div class="achievement-text">
+                您共收集了 <strong><span id="flower-count">0</span> 种</strong> 校园花卉，了解了 <strong><span id="quote-count">0</span> 位</strong> 南师人物，在花与诗的旅程中领略了百年学府的深厚底蕴。
+            </div>
+            <div class="university-motto">
+                "正德厚生，笃学敏行"<br>—— 南京师范大学校训
+            </div>
+            <div class="achievement-text">
+                从三江师范学堂到今日的南京师范大学，这座百年学府始终以花为媒，传承教育薪火。您的探索正是这一传统的生动延续。
+            </div>
+        </div>
+        <button class="download-btn" id="download-achievement">
+            <i class="fas fa-location-arrow"></i> 我知道啦
+        </button>
+        <div class="historical-footnote">
+            南京师范大学前身为1902年创办的三江师范学堂，是中国高等师范教育的发祥地之一
+        </div>
+    </div>
+
+    <script>
+        // 配置信息
+        const CONFIG = {
+            center: [118.910321, 32.110514],
+            zoom: 15,
+            mapStyle: 'amap://styles/9b3486caac3c188dff11cf3da3f2ab78',
+            nnuCenter: [118.910321, 32.110514],
+            distanceThreshold: 5000,
+
+            flowerSpots: [
+                { name: "学行楼旁 玉兰花", type: "玉兰花", period: "3月", pos: [118.91491996, 32.11414020], images: ["学行.png"], history: "玉兰花是南京师范大学的象征之一。南师大随园校区作为金陵女子大学旧址，其建筑古朴典雅。这里的玉兰花岁岁绽放，似在诉说往昔。1919年，金陵女子大学首届5位学生毕业，成为中国高等学校中首批获学士学位的女大学生 ，玉兰花见证了女性教育的突破，其纯洁高雅与 “正德厚生” 校训契合，每年三月绽放在学行楼旁，照亮学子前行路 。", quote: "“净若清荷尘不染，色如白云美若仙”" },
+                { name: "学思楼西侧 粉樱花", type: "樱花", period: "2-4月", pos: [118.90806462, 32.11538341], images: ["学思.png"], history: "南京师范大学仙林校区学思楼周边，樱花树静静扎根。自2002年仙林校区启用，这些樱花便在此见证变迁。往昔，三江师范学堂开启南师百年师范之路；如今，樱花绽放，粉白花朵与校园建筑相映成趣，默默陪伴师生，彰显校园与自然和谐共生的美好。", quote: "“樱花烂漫几多时，柳绿桃红两未知”" },
+                { name: "新北食堂 广玉兰", type: "玉兰花", period: "2-3月", pos: [118.90917, 32.11638059], images: ["玉兰.png"], history: "仙林校区新北食堂旁的广玉兰，随学校扩建扎根新北。2022年9月，新北区 “天工楼” 揭牌，映照天工国际多年支持。其设奖学金、捐资助学，助学校 “双一流” 建设，育栋梁。广玉兰常青，我们的学校也蒸蒸日上。", quote: "“莹白如玉，高洁似雪” " },
+                { name: "西区食堂 紫叶李", type: "李花", period: "2-3月", pos: [118.90772824, 32.10204684], images: ["西区.png"], history: "回溯校史，1902年三江师范学堂初创时，张之洞聘日本教习与中国教习 “彼此互换知识”，以 “学友” 相称，开师资培育先河。紫叶李花语含积极进取之意，细碎花朵攒聚枝头，恰似南师人延续的开放包容、笃实向学之态，映照着学校百余年向上生长的力量。", quote: "“此日严复演屈原，一窗青柏一窗紫叶樱”" },
+                { name: "开物楼 粉樱花", type: "樱花", period: "3月", pos: [118.90995055, 32.11449099], images: ["开物.png"], history: "开物楼前的樱花，花瓣层叠、粉红绽放且花期悠长。回溯校史，1905年李瑞清在两江优级师范学堂首创国画手工科，融中西画艺与多样手工，奠定艺术教育根基。樱花之美，是南师艺术教育传承中的璀璨光彩。", quote: "“樱花红陌上，柳叶绿池边”" },
+             { name: "北区操场 美人梅", type: "梅花", period: "3月", pos: [118.91507820, 32.11305684], images: ["操场.png"], history: "北区操场旁的美人梅，1999年仙林校区启用时栽植，由重瓣粉梅与红叶李杂交而成，花态近蝶形，层层疏叠，是校园冬季亮色。1937 年南京沦陷，金陵女子文理学院作为难民所收容上万妇女儿童，魏特琳坚守护佑，美人梅凌冬绽放，正是那段黑暗中不屈精神的写照，映照南师人的坚韧。", quote: "“疏影横斜水清浅，暗香浮动月黄昏”" },
+                { name: "6号门 李花", type: "李花", period: "3月", pos: [118.91678242, 32.11326196], images: ["紫叶李.png"], history: "6号门附近的李花，洁白花瓣如星点缀满枝头，簇拥着淡黄色的花蕊，为春日校园添了一抹清雅。1919年，陈鹤琴应聘为南京高等师范学校教育科心理学教授，后深耕儿童心理研究，其著述对后世影响深远。这成簇李花，正是学校 “桃李满天下” 教育理想的鲜活映照，延续着南师育人的赤诚初心。", quote: "“令公桃李满天下，何用堂前更种花”" },
+                { name: "欣柏林 迎春花", type: "迎春花", period: "3月-4月", pos: [118.91468884, 32.11049006], images: ["迎春.jpg"], history: "欣柏林迎春花总先春而开，象征着蓬勃的新生力量。改革开放后，教育事业亟待跟上社会经济发展步伐，南京师范学院审时度势，申请改办师范大学，力求扩大办学规模、提升办学层次，以培养更多高素质建设人才。迎春花绽放的姿态，正呼应着南师学子追光前行的模样。", quote: "“顿觉阳和至，迎春早吐花”" },
+                { name: "德风园 美人梅", type: "梅花", period: "3月", pos: [118.91421369, 32.10881815], images: ["德风.png"], history: "德风园美人梅嫣红烂漫，婉约中透着坚韧，与 “正德厚生 笃学敏行” 校训相呼应。1928 年吴贻芳执掌金陵女子大学，以 “教育救国” 办学 23 年，其革新举措践行校训精神，如今这满园嫣红，正是学校德育传统与品格之美的鲜活延续。", quote: "“零落成泥碾作尘，只有香如故”" },
+                { name: "学正楼 玉兰花", type: "玉兰花", period: "3月", pos: [118.91249844, 32.10276863], images: ["学正.jpg"], history: "学正楼前玉兰高洁，花瓣莹白如玉。1918年，陶行知针对 “先生只管教，学生只管学” 的弊端，提出以 “教学法” 代替 “教授法”，随后发表《教学合一》阐述主张，推动教育思想与方法的关键改革。这玉兰的高洁之姿，正是那段教育革新中理性光芒的生动投射，延续着学校对教育本质的坚守。", quote: "“皎皎玉兰花，不受缁尘垢”" },
+                { name: "正德路 梨花", type: "梨花", period: "3月", pos: [118.91080912, 32.09987310], images: ["梨花.jpg"], history: "正德路两旁的梨花，簇拥着绽放如雪覆枝头，素雅中透着静美，正德立人，清风传道，洁白花瓣上凝着师生们坚守的初心与操守。1920年起，南京高等师范学校在陶行知主持下率先开办暑期学校，邀请中外名家讲学，让教育走出象牙塔惠及全国。", quote: "“梨花淡白柳深青，柳絮飞时花满城”" },
+                { name: "行健楼 梨花", type: "梨花", period: "3月", pos: [118.91088303, 32.10119634], images: ["梨花1.jpg"], history: "行健楼梨花绽放，簇簇白花缀满枝头，风骨清雅。“天行健，君子以自强不息”，梨花如学子般坚韧纯粹，不负春光。1993 年起，南师积极争进 “211 工程”，1994 年全面动员部署，确定 5 个重点学科，全校同心奋进，这梨花绽放之景，承载着那段逐梦岁月里的拼搏与执着。", quote: "“燕子来时新社，梨花落后清明”" },
+                { name: "化成楼 美人梅", type: "梅花", period: "3月", pos: [118.90990638, 32.10085543], images: ["梅花.jpg"], history: "化成楼前美人梅盛放，红粉花瓣层层叠叠，簇拥如霞。梅花于寒中吐艳，精神隽永。​五四运动前后 “女禁” 森严，1919年12月，陶行知在南高师校务会提出《规定女子旁听办法案》，言明女子升学困境，经郭秉文等筹划，1920年夏正式招收女生，打破禁锢的开创之举，与梅的坚韧风骨相映。", quote: "“不经一番寒彻骨，怎得梅花扑鼻香”" },
+                { name: "3号门 海棠花", type:"海棠", period: "3月", pos: [118.906701, 32.098355], images: ["海棠.jpg"], history: "南师大三号门外海棠绽放，粉白花瓣缀满枝头，“国艳书香” 意蕴浓，自古象征才情，映百年学府文脉，寄师生对未来的向往。进入 “211 工程” 后，学校启动仙林新校区建设，1998 年一期工程开工，1999 年首批新生入驻，历经多年形成多区域格局，这海棠花影与校区发展的历程相融。", quote: "“海棠不惜胭脂色，独立蒙蒙细雨中”" },
+            ],
+
+            literaryQuotes: [
+                "李瑞清（1867-1920），近代师范教育开拓者，1905-1911 年任两江师范学堂监督。他以 “嚼得菜根，做得大事” 为校训，倡导 “俭朴、勤奋、诚笃” 校风，首创图画手工科与音乐科，引入西方科学课程，亲授国画课，培养出秉志、吕凤子等人才。他重视生产实践，购置农田供学生劳作，奠定中国高等师范教育根基，被誉为 “中国现代美术教育先驱”。",
+                "陶行知（1891-1946），著名教育家，1917 年任南京高等师范学校教务主任。他提出 “生活即教育”“社会即学校”“教学做合一” 的生活教育理论，主张教育与实践结合，培养民主社会的 “人中人”。他创办晓庄师范、山海工学团，推动平民教育，以 “捧着一颗心来，不带半根草去” 的精神，被毛泽东誉为 “伟大的人民教育家”。",
+                "吴贻芳（1893-1985），中国首位女大学校长，1928 年任金陵女子大学校长。她以 “厚生” 为校训，倡导 “全人格教育”，主张 “人生目的是用智慧服务社会”。1945 年作为中国代表团唯一女代表出席联合国制宪大会，推动妇女教育与国际交流。抗战期间率校西迁，坚持办学，培养出大批女性人才，被誉为 “东方智慧女神”。",
+                "陈鹤琴（1892-1982），儿童教育奠基人，1949 年后任南京师范学院院长。他提出 “活教育” 理论，主张 “做人、做中国人、做现代中国人”，创办中国首个幼稚园研究中心 —— 南京鼓楼幼稚园，建立 “教学做合一” 的幼儿教育体系。其《家庭教育》《儿童心理学》等著作，奠定中国现代幼儿教育基础，被誉为 “中国幼教之父”。",
+                "徐悲鸿（1895-1953），现代美术教育先驱，1928-1946 年任教于中央大学艺术系（南师美术系前身）。他融合中西绘画技法，倡导现实主义，培养了吕斯百、吴作人等名家。代表作《愚公移山》《田横五百士》以宏大叙事展现民族精神，1933 年赴法举办中国近代绘画展，将中国艺术推向世界，与南师渊源深厚，奠定其美术教育传统。",
+                "唐圭璋（1901-1990），词学泰斗，1953 年后任教于南京师范学院。他编纂《全宋词》《全金元词》，开创现代词学研究体系，著有《宋词三百首笺注》《词学论丛》等。其学术融考据、鉴赏于一体，被誉为 “当代词宗”，培养了程千帆、钟振振等学者，推动中国词学复兴与传承。",
+                "傅抱石（1904-1965），新金陵画派代表，1952 年后任南京师范学院教授。他独创 “抱石皴” 技法，以豪放笔墨描绘山水，代表作《江山如此多娇》（与关山月合作）、《屈原行吟图》融合诗意与历史。抗战期间创作《巴山夜雨》《苏武牧羊》，以艺术激发民族气节，其教学与创作深刻影响中国现代山水画发展。"
+            ]
+        };
+
+        // 全局变量
+        let globalMap = null;
+        let achievementShown = false;
+        const foundHistories = new Set();
+        let collectedQuotes = [];
+
+        // 飘花效果
+        function createFlower() {
+            try {
+                const flower = document.createElement('div');
+                flower.classList.add('flower');
+                flower.style.top = -20 - Math.random() * 50 + 'px';
+                flower.style.left = Math.random() * window.innerWidth + 'px';
+                flower.style.animationDelay = Math.random() * 8 + 's';
+                flower.style.animationDuration = 5 + Math.random() * 5 + 's';
+                document.body.appendChild(flower);
+                setTimeout(() => { flower.remove(); }, 10000);
+            } catch (error) {}
+        }
+        setInterval(createFlower, 400);
+
+        // 初始化地图
+        function initMap() {
+            globalMap = new AMap.Map('container', {
+                center: CONFIG.center,
+                zoom: CONFIG.zoom,
+                mapStyle: CONFIG.mapStyle
+            });
+
+            // 添加花朵标记
+            CONFIG.flowerSpots.forEach(spot => {
+                const marker = new AMap.Marker({
+                    position: spot.pos,
+                    content: `<div style="font-size:28px; color:#ff69b4; text-shadow:0 0 10px rgba(255,105,180,0.4)">❀</div>`,
+                    offset: new AMap.Pixel(-14, -28)
+                });
+                marker.setMap(globalMap);
+                marker.spot = spot;
+
+                marker.on('click', (event) => {
+                    if (!spot.collected) {
+                        spot.collected = true;
+                        // 更新标记样式
+                        marker.setContent(`<div class="flower-collected" style="font-size:28px; color:#eb6666; text-shadow:0 0 5px rgba(196,120,120,0.4); opacity:0.7;">❀</div>`);
+                        
+                        // 收集动画
+                        const effect = document.createElement('div');
+                        effect.className = 'collect-effect';
+                        effect.textContent = '+1';
+                        const container = globalMap.getContainer();
+                        const rect = container.getBoundingClientRect();
+                        const pixel = globalMap.lngLatToContainer(event.lnglat);
+                        effect.style.left = `${rect.left + pixel.x}px`;
+                        effect.style.top = `${rect.top + pixel.y}px`;
+                        document.body.appendChild(effect);
+                        setTimeout(() => effect.remove(), 800);
+
+                        foundHistories.add(spot.history);
+                        updateFoundFlowerDisplay();
+                        updateFlowerDatabase(spot);
+
+                        const totalFlowers = new Set(CONFIG.flowerSpots.map(s => s.history)).size;
+                        const isLastFlower = foundHistories.size === totalFlowers;
+
+                        if (foundHistories.size === totalFlowers && !achievementShown) {
+                            achievementShown = true;
+                            Swal.fire({
+                                title: '🎉 全图鉴达成！',
+                                html: `<div style="color:#6b5847; font-size:18px;">恭喜您解锁隐藏成就：南师花语者</div>`,
+                                confirmButtonText: '查看成就卡片',
+                                icon: 'success',
+                                customClass: { popup: 'swal2-popup', confirmButton: 'swal2-confirm' }
+                            }).then((result) => {
+                                if (result.isConfirmed) showAchievementCard();
+                            });
+                        } else if (!isLastFlower && Math.random() < 0.4) {
+                            const randomQuote = CONFIG.literaryQuotes[Math.floor(Math.random()*CONFIG.literaryQuotes.length)];
+                            showQuotePopup(randomQuote);
+                        }
+                    }
+                    // 无论是否已收集，都显示卡片
+                    showFlowerCard(spot);
+                });
+            });
+
+            // 设置定位与附近提醒
+            setupGeolocation();
+        }
+
+        // 定位及附近提醒
+        function setupGeolocation() {
+            AMap.plugin('AMap.Geolocation', function() {
+                const geolocation = new AMap.Geolocation({
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    buttonPosition: 'RB',
+                    zoomToAccuracy: true
+                });
+                globalMap.addControl(geolocation);
+
+                geolocation.getCurrentPosition((status, result) => {
+                    if (status === 'complete') {
+                        const userPos = result.position;
+                        if (!isNearNNU(userPos)) {
+                            showGoToNNUPrompt();
+                        }
+                        // 定时检查附近花朵（附近提示功能）
+                        setInterval(() => { checkNearbyFlowers(userPos); }, 5000);
+                    }
+                });
+            });
+        }
+
+        // 检查是否在南师大附近
+        function isNearNNU(userPos) {
+            const distance = AMap.GeometryUtil.distance(userPos, CONFIG.nnuCenter);
+            return distance <= CONFIG.distanceThreshold;
+        }
+
+        // 显示不在附近提示
+        function showGoToNNUPrompt() {
+            Swal.fire({
+                title: '您不在南师大附近',
+                html: `
+                    <div style="color:#6b5847; font-size:17px; line-height:1.6; margin-bottom:15px">
+                        您距离南京师范大学仙林校区较远，这是校园地图：
+                    </div>
+                    <div id="prompt-map" style="width:100%; height:200px; border-radius:10px; overflow:hidden"></div>
+                `,
+                icon: 'info',
+                showCancelButton: true,
+                confirmButtonText: '立即前往',
+                cancelButtonText: '关闭',
+                customClass: { popup: 'swal2-popup', confirmButton: 'swal2-confirm', cancelButton: 'swal2-cancel' },
+                didOpen: () => {
+                    const map = new AMap.Map('prompt-map', {
+                        center: CONFIG.nnuCenter,
+                        zoom: 14,
+                        mapStyle: CONFIG.mapStyle
+                    });
+                    new AMap.Marker({
+                        position: CONFIG.nnuCenter,
+                        map: map,
+                        content: '<div style="background:#a58f7b; color:white; padding:5px 10px; border-radius:15px; font-size:14px">南师大仙林校区</div>',
+                        offset: new AMap.Pixel(-50, -10)
+                    });
+                }
+            }).then((result) => {
+                if (result.isConfirmed && globalMap) {
+                    globalMap.setCenter(CONFIG.nnuCenter);
+                    globalMap.setZoom(16);
+                }
+            });
+        }
+
+        // 检查附近花朵（附近提示功能核心）
+        function checkNearbyFlowers(userPos) {
+            const nearbyAlert = document.getElementById('nearby-alert');
+            const nearbyAlertText = document.getElementById('nearby-alert-text');
+            const closeButton = document.getElementById('nearby-alert-close');
+
+            closeButton.onclick = () => { nearbyAlert.style.display = 'none'; };
+
+            CONFIG.flowerSpots.forEach(spot => {
+                const distance = AMap.GeometryUtil.distance(userPos, spot.pos);
+                if (distance < 1000) {
+                    nearbyAlertText.textContent = `附近有 ${spot.name}，距离约 ${Math.round(distance)} 米！`;
+                    nearbyAlert.style.display = 'flex';
+                    setTimeout(() => { nearbyAlert.style.display = 'none'; }, 15000);
+                }
+            });
+        }
+
+        // 显示花朵卡片
+        function showFlowerCard(spot) {
+            const cardContainer = document.getElementById('flower-card-container');
+            const card = document.getElementById('current-flower-card');
+            document.getElementById('flower-img').src = spot.images[0];
+            document.getElementById('flower-name').textContent = spot.name;
+            document.getElementById('flower-type').textContent = `类型：${spot.type}`;
+            document.getElementById('flower-period').textContent = `花期：${spot.period}`;
+            document.getElementById('flower-name-back').textContent = spot.name;
+            document.getElementById('history-story').textContent = spot.history;
+            document.getElementById('flower-quote').textContent = spot.quote;
+            cardContainer.style.display = 'flex';
+            card.classList.remove('flipped');
+            card.onclick = function() { this.classList.toggle('flipped'); };
+            cardContainer.onclick = function(e) { if (e.target === cardContainer) cardContainer.style.display = 'none'; };
+        }
+
+        // 文学盲盒弹窗
+        function showQuotePopup(quote) {
+            Swal.fire({
+                title: '🎓 发现历史人物盲盒',
+                html: `<div class="quote-popup">${quote}</div>`,
+                confirmButtonText: '了解啦！',
+                customClass: { popup: 'swal2-popup', confirmButton: 'swal2-confirm' }
+            }).then(() => { updateSidebar(quote); });
+        }
+
+        function updateSidebar(quote) {
+            if(collectedQuotes.includes(quote)) return;
+            collectedQuotes.push(quote);
+            const sidebar = document.getElementById('quote-list');
+            sidebar.innerHTML = collectedQuotes.map(text => `
+                <div class="quote-item" onclick="Swal.fire({html: '<div class=quote-popup>${text}</div>'})">
+                    ${text.substring(0, 20)}...
+                </div>
+            `).join('');
+            const sidebarElem = document.getElementById('blind-box-sidebar');
+            sidebarElem.style.right = '0';
+            setTimeout(() => { sidebarElem.style.right = '-250px'; }, 3000);
+        }
+
+        // 更新收集显示
+        function updateFoundFlowerDisplay() {
+            const uniqueHistories = new Set(CONFIG.flowerSpots.map(s => s.history));
+            const total = uniqueHistories.size;
+            document.getElementById('collected-count').textContent = foundHistories.size;
+            document.getElementById('total-count').textContent = total;
+            document.getElementById('progress-bar-inner').style.width = (foundHistories.size / total * 100) + '%';
+        }
+
+        // 更新花卉图鉴
+        function updateFlowerDatabase(spot) {
+            const databaseList = document.getElementById('flower-database-list');
+            const existingItem = Array.from(databaseList.children).find(item => item.dataset.history === spot.history);
+            if (!existingItem) {
+                const item = document.createElement('div');
+                item.classList.add('flower-database-item');
+                item.dataset.history = spot.history;
+                item.innerHTML = `
+                    <div style="font-weight:bold; color:#6b5847; margin-bottom:10px; font-size:17px;">${spot.name}</div>
+                    <div><i class="fas fa-seedling" style="color:#a58f7b; margin-right:8px;"></i>类型：${spot.type}</div>
+                    <div><i class="far fa-calendar-alt" style="color:#a58f7b; margin-right:8px;"></i>花期：${spot.period}</div>
+                    <img src="${spot.images[0]}" style="width:100%; height:150px; object-fit:cover; border-radius:8px; margin:12px 0;">
+                    <div style="margin-top:10px; font-size:14px; color:#6b5847;">${spot.history.substring(0, 60)}...</div>
+                `;
+                item.onclick = () => { showFlowerCard(spot); };
+                databaseList.appendChild(item);
+            }
+        }
+
+        // 成就卡片
+        function showAchievementCard() {
+            const card = document.getElementById('achievement-card');
+            const now = new Date();
+            document.getElementById('achievement-date').textContent = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日`;
+            document.getElementById('flower-count').textContent = foundHistories.size;
+            document.getElementById('quote-count').textContent = collectedQuotes.length;
+            card.style.display = 'block';
+            document.querySelector('.close-achievement').onclick = function() { card.style.display = 'none'; };
+            document.getElementById('download-achievement').onclick = function() {
+                Swal.fire({ title: '探索完成！', text: '恭喜你完成所有花语探索～', icon: 'success', confirmButtonText: '好的' }).then(() => { card.style.display = 'none'; });
+            };
+        }
+
+        // 侧边栏交互
+        document.getElementById('blind-box-sidebar').addEventListener('mouseenter', function() { this.style.right = '0'; });
+        document.getElementById('blind-box-sidebar').addEventListener('mouseleave', function() { this.style.right = '-250px'; });
+        document.getElementById('flower-database-sidebar').addEventListener('mouseenter', function() { this.style.left = '0'; });
+        document.getElementById('flower-database-sidebar').addEventListener('mouseleave', function() { this.style.left = '-250px'; });
+
+        // 初始化所有：地图、收集进度
+        window.onload = function() {
+            document.getElementById('container').style.display = 'block';
+            document.getElementById('container').style.opacity = '1';
+            document.getElementById('container').style.transform = 'translateY(0)';
+            document.getElementById('found-flower').style.display = 'block';
+            document.getElementById('flower-guide').style.display = 'block';
+            initMap();
+            updateFoundFlowerDisplay();
+        };
+    </script>
+</body>
+</html>
